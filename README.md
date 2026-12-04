@@ -11,8 +11,11 @@
     python3 -m app seed
     python3 -m app call active-contract --role viewer --body '{}'
     python3 -m app call search --role viewer --body '{"day":"2026-12-18","starts":1140,"ends":1280,"group_size":6,"minimum_duration":45,"district":"South"}'
+    python3 -m app call browse-next --role viewer --body '{"result":1,"limit":2}'
 
 演示在临时数据库依次获取可预约结果、确认一项预留，并尝试为同一窗口重复占位。正式运行时在数据目录使用 SQLite WAL。查看 [服务命令](docs/http.md)、[隔音测次](docs/acoustics.md) 和 [预约流程](docs/rehearsal-window.md)。
+
+`search` 会把首次搜索时全部合格空闲窗口按排名冻结成续看快照，响应里的 `next_cursor` 指向后续窗口。`browse-next` 凭游标领取同一页：两台设备拿同一游标看到相同顺序、回执和下一个游标；被柜台先占或失去资格的窗口留在原位并标为 `skipped`，重新可订也不回插；重试不重复领页，订不了的当场标出，翻到底返回 `exhausted`。`hold-page` 凭页面回执办理预留，并发占位只有一个赢家。
 
 ## Docker
 

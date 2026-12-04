@@ -1,6 +1,6 @@
 """Validate snapshots against current records before holding or confirming windows."""
 from runtime.errors import BusinessError
-from domain import contracts, input_fields as parse, rooms, suggestions
+from domain import browse, contracts, input_fields as parse, rooms, suggestions
 
 
 def get(conn, ref):
@@ -11,6 +11,13 @@ def get(conn, ref):
 
 
 def current_choice(conn, result_id, opening_id):
+    # Continuation pages reserve against the full frozen snapshot; older callers
+    # that only persisted the first page still resolve through availability_choices.
+    if conn.execute(
+        "SELECT 1 FROM browse_snapshots WHERE result=? AND opening=?",
+        (result_id, opening_id),
+    ).fetchone():
+        return browse.snapshot_choice(conn, result_id, opening_id)
     result = suggestions.recorded(conn, result_id)
     choice = suggestions.choice(conn, result_id, opening_id)
     active = contracts.active(conn)

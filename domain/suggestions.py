@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 
 from runtime.errors import BusinessError
-from domain import contracts, input_fields as parse, rooms
+from domain import browse, contracts, input_fields as parse, rooms
 
 
 @dataclass(frozen=True)
@@ -92,13 +92,18 @@ def search(conn, body, _role):
         (need.day, need.group_size, need.district, need.starts, need.ends, need.minimum_duration,
          contract["name"], contract["epoch"]),
     ).lastrowid
+    # The continuation snapshot freezes every eligible window in ranking order;
+    # availability_choices still records only the truncated first page for receipts.
+    browse.persist_snapshot(conn, result, candidates)
     conn.executemany(
         "INSERT INTO availability_choices VALUES(?,?,?,?,?,?)",
         [(result, item["opening"], item["score"], slot["revision"], slot["room_revision"], item["reading"])
          for item, slot in chosen],
     )
     return {"result": result, "contract": contract["name"], "epoch": contract["epoch"],
-            "choices": [item for item, _ in chosen], "degraded": fallback}
+            "choices": [item for item, _ in chosen], "degraded": fallback,
+            "total": len(candidates),
+            "next_cursor": browse.issue_token(conn, result, len(chosen)) if len(candidates) > len(chosen) else None}
 
 
 def recorded(conn, result):
